@@ -3940,7 +3940,95 @@
         syncTransportButtons();
       }
       startWaveformLoop();
-    })();
+    })();<script>
+(function initLockScreenMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+
+  const getActiveAudio = () => {
+    const audios = Array.from(document.querySelectorAll('audio'));
+    return audios.find(a => !a.paused && a.currentSrc) || audios.find(a => a.currentSrc) || audios[0];
+  };
+
+  function updateMetadata() {
+    const titleEl = document.querySelector('h1, h2, .track-title, #trackTitle');
+    const titleText = document.body.innerText.includes('No Track Selected')
+      ? 'Pastel Glassmorphic Audio Player'
+      : (titleEl?.textContent?.trim() || 'Audio Track');
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: titleText,
+      artist: 'Sony Hi-Fi Hoover Bass',
+      album: 'HI-FI • HOOVER',
+      artwork: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }
+      ]
+    });
+  }
+
+  function syncPosition(audio) {
+    if (!audio || !('setPositionState' in navigator.mediaSession)) return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+
+    navigator.mediaSession.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(audio.currentTime || 0, audio.duration)
+    });
+  }
+
+  navigator.mediaSession.setActionHandler('play', async () => {
+    const audio = getActiveAudio();
+    if (audio) {
+      await audio.play();
+      navigator.mediaSession.playbackState = 'playing';
+    }
+  });
+
+  navigator.mediaSession.setActionHandler('pause', () => {
+    document.querySelectorAll('audio').forEach(a => a.pause());
+    navigator.mediaSession.playbackState = 'paused';
+  });
+
+  navigator.mediaSession.setActionHandler('previoustrack', () => {
+    document.querySelector('[data-action="prev"], #prevBtn, .prev-btn')?.click();
+  });
+
+  navigator.mediaSession.setActionHandler('nexttrack', () => {
+    document.querySelector('[data-action="next"], #nextBtn, .next-btn')?.click();
+  });
+
+  navigator.mediaSession.setActionHandler('seekto', (details) => {
+    const audio = getActiveAudio();
+    if (audio && typeof details.seekTime === 'number') {
+      audio.currentTime = details.seekTime;
+      syncPosition(audio);
+    }
+  });
+
+  document.addEventListener('play', (e) => {
+    if (e.target instanceof HTMLAudioElement) {
+      updateMetadata();
+      navigator.mediaSession.playbackState = 'playing';
+      syncPosition(e.target);
+    }
+  }, true);
+
+  document.addEventListener('pause', (e) => {
+    if (e.target instanceof HTMLAudioElement) {
+      const anyPlaying = Array.from(document.querySelectorAll('audio')).some(a => !a.paused);
+      navigator.mediaSession.playbackState = anyPlaying ? 'playing' : 'paused';
+    }
+  }, true);
+
+  document.addEventListener('timeupdate', (e) => {
+    if (e.target instanceof HTMLAudioElement && !e.target.paused) {
+      syncPosition(e.target);
+    }
+  }, true);
+})();
+</script>
+
   </script>
 </body>
 </html>
